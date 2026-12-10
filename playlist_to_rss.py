@@ -24,7 +24,6 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from dotenv import load_dotenv
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -40,8 +39,7 @@ PLAYLIST_ID = "PLPkMLQcgV_GM"
 
 # Keep your API key out of the source file. Set it as an environment variable
 # named YOUTUBE_API_KEY instead.
-load_dotenv()
-YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
+API_KEY_ENV_VAR = "YOUTUBE_API_KEY"
 
 RSS_TITLE = "sqrt's daily genshin music"
 RSS_DESCRIPTION = "Feed for youtube playlist"
@@ -58,7 +56,6 @@ RSS_FILE = SCRIPT_DIR / RSS_FILE_NAME
 YOUTUBE_API_URL = "https://www.googleapis.com/youtube/v3/playlistItems"
 MAX_RESULTS_PER_PAGE = 50
 REQUEST_TIMEOUT_SECONDS = 30
-
 
 
 # ---------------------------------------------------------------------------
@@ -268,15 +265,16 @@ def main() -> int:
         print("Edit PLAYLIST_ID near the top of this script first.", file=sys.stderr)
         return 1
 
-    if not YOUTUBE_API_KEY:
+    api_key = os.environ.get(API_KEY_ENV_VAR)
+    if not api_key:
         print(
-            f"Set the \"YOUTUBE_API_KEY\" environment variable before running.",
+            f"Set the {API_KEY_ENV_VAR} environment variable before running.",
             file=sys.stderr,
         )
         return 1
 
     try:
-        api_items = fetch_playlist_items(YOUTUBE_API_KEY)
+        api_items = fetch_playlist_items(api_key)
         history = load_history(STATE_FILE)
         previous_count = len(history)
 
