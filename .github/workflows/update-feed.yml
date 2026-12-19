@@ -1,3 +1,4 @@
+
 name: Update YouTube playlist RSS feed
 
 on:
@@ -6,17 +7,21 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: youtube-playlist-rss
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  # Job 1: Retrieve the playlist, update history,
+  # generate the RSS feed, and upload the Pages artifact.
+  build:
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,6 +38,7 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
 
+      # Preserve the history between scheduled runs.
       - name: Save playlist history
         run: |
           git config user.name "github-actions[bot]"
@@ -45,10 +51,12 @@ jobs:
             echo "Playlist history has not changed."
           fi
 
+      # Prepare the directory that GitHub Pages will publish.
       - name: Prepare Pages artifact
         run: |
           mkdir -p public
           cp feed.xml public/feed.xml
+
           cat > public/index.html <<'HTML'
           <!doctype html>
           <html lang="en">
@@ -64,11 +72,26 @@ jobs:
           </html>
           HTML
 
+      # Upload exactly once per workflow run.
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
+  # Job 2: Deploy only after the build job has completed.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    permissions:
+      pages: write
+      id-token: write
+
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
